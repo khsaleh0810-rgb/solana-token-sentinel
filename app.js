@@ -133,18 +133,27 @@ async function solRpc(method, params) {
   for (let i = 0; i < RPCS.length; i++) {
     const url = RPCS[(state.rpcIndex + i) % RPCS.length];
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-      });
-      const j = await res.json();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      let res, j;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+          signal: ctrl.signal
+        });
+        j = await res.json();
+      } finally { clearTimeout(timer); }
       if (j.error) throw new Error('RPC error ' + (j.error.code || '') + ': ' + (j.error.message || 'unknown'));
       state.rpcInUse = url;
       state.rpcIndex = (state.rpcIndex + i) % RPCS.length;
       renderStatus();
       return j.result;
-    } catch (e) { lastErr = e; }
+    } catch (e) {
+      lastErr = e;
+      setStatus('Solana RPC ' + url.replace('https://', '') + ' failed (' + (e.name === 'AbortError' ? 'timeout' : e.message) + ') — trying next…', 'warn');
+    }
   }
   throw lastErr || new Error('All Solana RPC endpoints failed');
 }
@@ -441,7 +450,10 @@ async function analyseWallet(addr) {
     try {
       const tp = await cgTokenPrice(h.mint);
       const d = tp[h.mint];
-      if (!d) { row.cells[2].textContent = '—'; row.cells[3].textContent = '—'; row.cells[4].innerHTML = '<span class="chip unknown">unpriced</span>'; continue; }
+      if (!d) {
+        row.innerHTML = '<td class="mono">' + esc(shortAddr(h.mint)) + '</td><td class="num">' + fmtNum(h.amount) + '</td><td class="num">—</td><td class="num">—</td><td><span class="chip unknown">unpriced</span></td>';
+        continue;
+      }
       const value = h.amount * d.usd;
       total += value;
       const q = SentinelRisk.quickScore({ mcap: d.usd_market_cap, vol24: d.usd_24h_vol, chg24: d.usd_24h_change });
@@ -457,8 +469,7 @@ async function analyseWallet(addr) {
         }).catch(() => { /* name enrichment is best-effort */ });
       }
     } catch (e) {
-      row.cells[2].textContent = 'error'; row.cells[3].textContent = '—';
-      row.cells[4].innerHTML = '<span class="chip unknown">check failed</span>';
+      row.innerHTML = '<td class="mono">' + esc(shortAddr(h.mint)) + '</td><td class="num">' + fmtNum(h.amount) + '</td><td class="num">error</td><td class="num">—</td><td><span class="chip unknown">check failed</span></td>';
     }
   }
   setStatus('Wallet analysis done.', 'ok');
