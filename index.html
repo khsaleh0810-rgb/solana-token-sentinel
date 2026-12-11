@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentinel — Solana Long-Tail Token Risk Agent</title>
+<meta name="description" content="Sentinel analyses Solana long-tail tokens with live CoinGecko data, gives a transparent SAFE / CAUTION / AVOID verdict, watches your tokens and alerts you when risk thresholds are crossed. Read-only — never asks for a private key.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">🛡</div>
+    <div>
+      <h1>Sentinel</h1>
+      <p class="tagline">Solana long-tail token risk agent — live CoinGecko data, transparent verdicts, real alerts.</p>
+    </div>
+  </div>
+  <div class="status-box">
+    <span id="api-mode" class="api-mode nokey">Live · No key (basic checks)</span>
+    <span id="queue-info" class="muted small"></span>
+    <span id="rpc-info" class="muted small"></span>
+  </div>
+</header>
+
+<div class="banner">
+  <b>Read-only by design.</b> Sentinel never asks for a private key or seed phrase, never signs anything and never moves money.
+  Paste a token mint, a pool address or a wallet address — analysis only.
+  <span class="muted">Data by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a>.</span>
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="analyse">🔍 Analyse token</button>
+  <button class="tab" data-tab="wallet">👛 Wallet check</button>
+  <button class="tab" data-tab="watchlist">⏰ Watchlist <span id="watch-badge" class="badge" style="display:none">0</span></button>
+  <button class="tab" data-tab="scan">📡 Scan the long tail</button>
+</nav>
+
+<main>
+  <!-- ANALYSE -->
+  <section class="panel active" id="panel-analyse">
+    <div class="card">
+      <label for="token-input"><b>Paste a Solana token mint address</b> <span class="muted">(or a pool address — tick “pool” below)</span></label>
+      <div class="input-row">
+        <input id="token-input" type="text" placeholder="e.g. DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 (BONK)" spellcheck="false" autocomplete="off">
+        <button id="analyse-btn" class="btn primary">Analyse</button>
+      </div>
+      <label class="check"><input type="checkbox" id="pool-mode"> This is a <b>pool</b> address, not a token mint <span class="muted">(needs a Demo API key — onchain endpoint)</span></label>
+      <div class="presets">
+        <span class="muted">Try one:</span>
+        <button class="preset" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+        <button class="preset" data-mint="7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr">POPCAT</button>
+        <button class="preset" data-mint="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm">WIF</button>
+        <button class="preset" data-mint="4QsNTBKwHgyYUUHq9tDzk1CCVu7y5hK7z3GE9R36pump">NUB (tiny)</button>
+      </div>
+      <p class="muted small">How it works: Sentinel pulls live price, market cap, volume and price-change data from CoinGecko, scores 7 checks with visible weights (market cap, volume vs market cap, 24h/1h/7d moves, FDV vs market cap, ATH drawdown) and — with a free Demo API key — 5 more onchain checks (pool liquidity, pool age, transactions, volume vs liquidity). No check is hidden: every row shows its weight and its reasoning.</p>
+    </div>
+    <div id="analyse-result" class="result"></div>
+    <div class="card">
+      <b>Recent analyses</b>
+      <div id="history-list" class="history"></div>
+    </div>
+  </section>
+
+  <!-- WALLET -->
+  <section class="panel" id="panel-wallet">
+    <div class="card">
+      <label for="wallet-input"><b>Paste a Solana wallet address</b> <span class="muted">(read-only — public RPC, no key needed)</span></label>
+      <div class="input-row">
+        <input id="wallet-input" type="text" placeholder="e.g. 5LD8txPaAC9QKA726tKoxmqZNFtMNFsr2p8icUaUwVub" spellcheck="false" autocomplete="off">
+        <button id="wallet-btn" class="btn primary">Check wallet</button>
+      </div>
+      <p class="muted small">Sentinel reads the wallet's SPL token accounts from a public Solana RPC, prices each holding live via CoinGecko and gives every holding a quick risk verdict. Nothing is signed, nothing leaves your browser except the address you pasted.</p>
+    </div>
+    <div id="wallet-result" class="result"></div>
+  </section>
+
+  <!-- WATCHLIST -->
+  <section class="panel" id="panel-watchlist">
+    <div class="card">
+      <b>Watch a token</b>
+      <p class="muted small">Sentinel re-checks watched tokens every 90 seconds and raises an alert here (and as a browser notification, if enabled) the moment a threshold is crossed.</p>
+      <div class="form-grid">
+        <label>Mint address<input id="watch-mint" type="text" placeholder="Solana token mint" spellcheck="false" autocomplete="off"></label>
+        <label>Label (optional)<input id="watch-label" type="text" placeholder="e.g. POPCAT"></label>
+        <label>Alert if down in 24h by<input id="watch-th24" type="number" value="20" min="1" max="90"> %</label>
+        <label>Alert if down since added by<input id="watch-thbase" type="number" value="25" min="1" max="90"> %</label>
+        <label>Alert if down in 1h by (0 = off)<input id="watch-th1h" type="number" value="0" min="0" max="90"> %</label>
+      </div>
+      <p class="muted small" id="watch-baseline"></p>
+      <div class="actions-row">
+        <button id="watch-add-btn" class="btn primary">+ Add to watchlist</button>
+        <button id="notify-btn" class="btn">Enable browser notifications</button>
+        <button id="watch-clear-alerts" class="btn">Mark alerts as seen</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>Watched tokens</b>
+      <div id="watch-list"></div>
+    </div>
+    <div class="card">
+      <b>Alerts <span id="alert-badge" class="badge" style="display:none">0</span></b>
+      <div id="alert-list"></div>
+    </div>
+  </section>
+
+  <!-- SCAN -->
+  <section class="panel" id="panel-scan">
+    <div class="card">
+      <b>Scan the long tail</b>
+      <p class="muted small">Without a key: the smallest-cap Solana meme coins CoinGecko tracks, riskiest first — the long tail, where the danger (and the opportunity) lives.
+      With a free Demo API key: genuinely newly created Solana pools from CoinGecko's onchain feed, scored with full checks.</p>
+      <button id="scan-btn" class="btn primary">Scan now</button>
+    </div>
+    <div id="scan-result" class="result"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="card settings">
+    <b>⚙ Settings — CoinGecko API key (optional)</b>
+    <p class="muted small">Without a key Sentinel runs on the public endpoints (price, market cap, volume, price changes, smallest-cap lists).
+    A <b>free Demo API key</b> unlocks the onchain endpoints: any Solana mint (not just CoinGecko-indexed coins), top-pool liquidity, pool age, transaction counts and the new-pools scan.
+    Get one at <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">coingecko.com/en/api</a> — it is free, takes a minute, and the key stays in <i>your browser only</i> (localStorage). It is never sent anywhere except CoinGecko, and never committed to the repo.</p>
+    <div class="input-row">
+      <input id="api-key-input" type="password" placeholder="Paste your CoinGecko Demo/Pro API key (optional)" spellcheck="false" autocomplete="off">
+      <select id="api-key-type">
+        <option value="demo">Demo key</option>
+        <option value="pro">Pro key</option>
+      </select>
+      <button id="save-key-btn" class="btn primary">Save key</button>
+      <button id="clear-key-btn" class="btn danger">Clear</button>
+    </div>
+    <p class="muted small">Rate limits (keyless): CoinGecko's public API is shared and throttled — Sentinel queues requests ~4s apart and backs off automatically on 429. With a Demo key the spacing drops to ~2s and batch/onchain calls unlock.</p>
+  </section>
+</main>
+
+<footer>
+  <p class="muted small">Sentinel is a hackathon demo, not financial advice. Verdicts are computed from live CoinGecko data with the weights shown on screen — always do your own research. Data by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a>. Solana data via public RPC endpoints. Source: <a href="https://github.com/khsaleh0810-rgb/solana-token-sentinel" target="_blank" rel="noopener">github.com/khsaleh0810-rgb/solana-token-sentinel</a>.</p>
+  <p class="muted small">What Sentinel does <b>not</b> check (yet): token contract authorities (mint/freeze), holder concentration, or liquidity locks — those need onchain account reads that are out of scope for this build. The verdict says so when its data is thin.</p>
+</footer>
+
+<div id="toasts"></div>
+<div class="statusbar"><span id="status-msg">Ready.</span></div>
+
+<script src="config.js"></script>
+<script src="risk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
