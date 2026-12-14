@@ -89,7 +89,21 @@ function cgFetch(path) {
           continue;
         }
         if (res.status === 401) {
-          state.keyInvalid = true;
+          // A rejected key must not take the whole app down: core endpoints
+          // work keyless, so retry once without the key on the public host.
+          // Onchain endpoints 401 again keyless and still surface
+          // KEY_REQUIRED, so they degrade to "not checked" as designed.
+          if (state.key) {
+            state.keyInvalid = true;
+            const retry = await fetch('https://api.coingecko.com/api/v3' + path, { headers: { 'Accept': 'application/json' } });
+            lastCgAt = Date.now();
+            state.lastFetchAt = Date.now();
+            if (retry.ok) return await retry.json();
+            if (retry.status === 404) {
+              const e = new Error('Not found on CoinGecko (404).');
+              e.code = 'NOT_FOUND'; throw e;
+            }
+          }
           const e = new Error('CoinGecko returned 401 — this endpoint needs an API key.');
           e.code = 'KEY_REQUIRED'; throw e;
         }
@@ -713,7 +727,7 @@ function init() {
     toast(p === 'granted' ? 'Browser notifications on — alerts will pop up even when the tab is in the background.' : 'Notifications not enabled (' + p + '). Alerts still appear in the app.', p === 'granted' ? 'ok' : 'warn');
   };
   $('#save-key-btn').onclick = () => {
-    state.key = $('#api-key-input').value.trim();
+    state.key = $('#api-key-input').value.replace(/\s+/g, '');
     state.keyType = $('#api-key-type').value;
     state.keyInvalid = false;
     store.set('sentinel_cg_key', state.key);
