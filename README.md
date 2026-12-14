@@ -35,6 +35,16 @@ raises an actionable alert the moment a threshold is crossed.
 - The agent also tells you what it does **not** check: token mint/freeze authorities,
   holder concentration and liquidity locks are out of scope for this build.
 
+## Screenshots
+
+| Analyse token | Wallet check |
+|---|---|
+| ![Analyse token tab](docs/screenshot-analyse.png) | ![Wallet check tab](docs/screenshot-wallet.png) |
+
+| Watchlist | Scan the long tail |
+|---|---|
+| ![Watchlist tab](docs/screenshot-watchlist.png) | ![Scan the long tail tab](docs/screenshot-scan.png) |
+
 ## How CoinGecko API is used
 
 CoinGecko is the core of every decision in this app — no cached, scraped or fake
@@ -71,6 +81,22 @@ A free CoinGecko **Demo API key** unlocks the onchain endpoints above. Get one a
 https://www.coingecko.com/en/api, paste it in the in-app **Settings** box (stored only
 in your browser's localStorage, never sent anywhere except CoinGecko) or in `config.js`
 for local use. **Never commit a key** — see `.env.example`.
+
+## How Solana is used
+
+Sentinel is built for Solana's long tail specifically:
+
+- **Token analysis by mint or pool address** — paste a Solana mint (or, with a
+  key, a DEX pool address) and the agent scores it from CoinGecko's Solana
+  onchain data: top-pool liquidity, pool age, 24h transactions and volume.
+- **Wallet check via public Solana RPC** — the app reads a wallet's SPL token
+  accounts and SOL balance directly from public RPC endpoints
+  (`api.mainnet-beta.solana.com`, with `solana.publicnode.com` and
+  `rpc.ankr.com/solana` as fallbacks), then prices each holding via CoinGecko.
+  Read-only: no wallet connection, no signing, no keys.
+- **Long-tail scan** — the smallest-cap Solana meme coins CoinGecko tracks
+  keyless, or genuinely newly created Solana pools from CoinGecko's onchain
+  feed with a key, scored riskiest-first.
 
 ## Run it locally
 
@@ -112,6 +138,7 @@ DEMO.md       3-minute demo script for the submission video
 - [x] Public repo, live GitHub Pages demo
 - [x] CoinGecko API is core; all data live; attribution on every display
 - [x] README with setup steps, endpoint list, `.env.example`
+- [x] 2–4 screenshots or GIFs in this README (required by the listing) — 4 tab screenshots in `docs/`
 - [ ] Demo video (max 3 min) — script in `DEMO.md`, video to be recorded separately
 - [ ] Submission form on Superteam Earn (hackathon page) — fill in repo + demo links
 

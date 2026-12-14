@@ -55,7 +55,14 @@ const state = {
  * hammering the API. With a Demo/Pro key the spacing is tighter and
  * batch calls + onchain endpoints unlock.
  */
-const CG_BASE = 'https://api.coingecko.com/api/v3';
+// Demo/keyless keys use the public host; paid plans (Analyst and up, i.e.
+// "Pro" keys) must use the pro host — a Pro key sent to the public host is
+// rejected. Host and header must always switch together.
+function cgBase() {
+  return (state.key && state.keyType === 'pro')
+    ? 'https://pro-api.coingecko.com/api/v3'
+    : 'https://api.coingecko.com/api/v3';
+}
 let cgChain = Promise.resolve();
 let lastCgAt = 0;
 
@@ -70,7 +77,7 @@ function cgFetch(path) {
       try {
         const headers = { 'Accept': 'application/json' };
         if (state.key) headers[state.keyType === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key'] = state.key;
-        const res = await fetch(CG_BASE + path, { headers });
+        const res = await fetch(cgBase() + path, { headers });
         lastCgAt = Date.now();
         state.lastFetchAt = Date.now();
         if (res.status === 429) {
